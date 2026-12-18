@@ -3,8 +3,29 @@
 <title>Policy Desk · Company policies</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f8f9f5;color:#183f37;font:16px/1.55 system-ui,sans-serif}header,form,button,footer{display:flex;align-items:center}header{padding:21px 6%;border-bottom:1px solid #dde4de;gap:11px;font-size:20px;letter-spacing:-.7px}header b{background:#164c3e;color:white;border-radius:10px;padding:3px 11px;font:italic bold 26px Georgia}small{margin-left:auto;font-size:13px;letter-spacing:0;color:#57675f}main{max-width:800px;margin:clamp(50px,12vh,140px) auto;padding:0 20px}h1{font:normal clamp(38px,6vw,60px)/1.1 Georgia;letter-spacing:-2px;text-align:center;margin:0}p{text-align:center;color:#596b65;margin:15px 0 32px}form,article{background:white;border:1px solid #d3ded7;border-radius:20px;padding:20px;box-shadow:0 9px 28px #143e3210}form{display:block}form:focus-within{border-color:#39866c}textarea{width:100%;resize:vertical;min-height:76px;font:inherit;font-size:18px;border:0;outline:none;color:inherit}footer{justify-content:space-between;color:#64756f;font-size:13px}button{cursor:pointer;border:none;font:inherit;color:inherit;background:transparent}button:disabled{opacity:.6;cursor:wait}form button{background:#154e40;color:white;padding:12px 20px;border-radius:30px;font-size:15px;gap:14px}button:hover{filter:brightness(.92)}h2{font-size:14px;font-weight:600;margin:32px 0 13px}section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}section button{background:white;border:1px solid #dfe6df;padding:17px;border-radius:15px;flex-direction:column;align-items:start;text-align:left;font-size:14px;gap:9px}i{font-style:normal;font-size:21px;background:#e2f2e7;padding:2px 10px;border-radius:10px}button:nth-child(2) i{background:#fff0ce}button:last-child i{background:#e9e6fb}article{margin-top:22px;overflow-wrap:anywhere}article div{white-space:pre-wrap;margin:10px 0}details{border-top:1px solid #ddd;padding:12px 0;font-size:14px}summary{cursor:pointer;font-weight:600}article button{text-decoration:underline;padding:8px 0;font-size:14px}@media(max-width:560px){section{grid-template-columns:1fr}section button{flex-direction:row;align-items:center;padding:12px}footer span{display:none}form button{margin-left:auto}main{margin-top:45px}}
+
+nav{display:flex;gap:8px;margin-left:auto}
+nav button,article button,dialog button{border:1px solid #82998e66;border-radius:18px;padding:7px 13px;font-size:14px;text-decoration:none}
+header small{margin-left:10px}
+dialog{width:min(92%,480px);border:0;border-radius:18px;padding:24px;color:inherit;background:white}
+dialog::backdrop{background:#102e2966}
+dialog h2{margin:0;font-size:19px}
+#records button{display:block;text-align:left;width:100%;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
+#records{max-height:50vh;overflow:auto;margin:16px 0}
+article button{display:inline-flex;margin:14px 8px 0 0}
+summary{color:#217359}details div{border-left:3px solid #8bbfa9;padding-left:14px}
+article.busy:before{content:"";display:inline-block;width:14px;height:14px;border:2px solid #8bbfa9;border-top-color:transparent;border-radius:50%;margin-right:10px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){article.busy:before{animation:none}}
+.dark{color-scheme:dark;background:#10211f;color:#eef8f4}
+.dark :is(form,article,dialog,section button,textarea){background:#1b3230;color:#eef8f4}
+.dark :is(header,form,article,details,section button){border-color:#405953}
+.dark :is(small,p,footer,summary,textarea::placeholder){color:#bdd8cf}
+.dark form button,.dark header b{background:#9fe4c4;color:#10211f}
+.dark i{color:#153d32}
+@media(max-width:650px){header{flex-wrap:wrap;padding:14px 4%;gap:6px;font-size:17px}header small{width:100%;margin:0}nav button{padding:6px 9px}}
 </style>
-<header><b>P</b><strong>Policy Desk</strong><small id="status">Checking connection…</small></header>
+<header><b>P</b><strong>Policy Desk</strong><nav><button id="history">History</button><button id="theme">Dark mode</button></nav><small id="status">Checking connection…</small></header>
 <main><h1>Ask about company policies</h1><p>Get answers with quotes from the employee policies.</p>
 <form><textarea aria-label="Policy question" placeholder="How many days of annual leave do I get?" required></textarea>
 <footer><span>Shift + Enter for a new line</span><button>Ask question <strong>↑</strong></button></footer></form>
@@ -14,6 +35,7 @@
 <button><i>✈</i><span>What is the hotel allowance for domestic travel?</span></button>
 <button><i>⌂</i><span>How much paternity leave can I take?</span></button>
 </section></aside></main>
+<dialog aria-labelledby="histTitle"><footer><h2 id="histTitle">Recent questions</h2><button id="close">Close</button></footer><p>Saved in this tab until you close it.</p><div id="records"></div><button id="clear">Clear history</button></dialog>
 <script>
 const $=s=>document.querySelector(s), form=$('form'), input=$('textarea'), out=$('article'), send=$('form button');
 function statusText(ok){$('#status').textContent=ok?'●  API connected':'API unavailable'}
@@ -21,27 +43,80 @@ fetch('/health').then(r=>r.json()).then(d=>statusText(d.status==='ok')).catch(()
 document.querySelectorAll('section button').forEach(b=>b.onclick=()=>{input.value=b.querySelector('span').textContent;input.focus()});
 input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}};
 function add(tag,text,parent=out){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+
+const modal=$('dialog'), records=$('#records');
+let historyItems=[];
+try{historyItems=JSON.parse(sessionStorage.getItem('desk.v2')||'[]')}catch{}
+function save(){
+ try{sessionStorage.setItem('desk.v2',JSON.stringify(historyItems))}
+ catch{ $('dialog p').textContent='History is available until you reload.' }
+}
+function theme(dark){
+ document.body.classList.toggle('dark',dark);
+ $('#theme').textContent=dark?'Light mode':'Dark mode';
+}
+theme(matchMedia('(prefers-color-scheme: dark)').matches);
+try{if(localStorage.deskTheme)theme(localStorage.deskTheme==='dark')}catch{}
+$('#theme').onclick=()=>{
+ const dark=!document.body.classList.contains('dark');theme(dark);
+ try{localStorage.deskTheme=dark?'dark':'light'}catch{}
+};
+function list(){
+ records.replaceChildren();
+ if(!historyItems.length)add('p','No questions yet.',records);
+ historyItems.forEach(({q,d})=>{
+  add('button',q,records).onclick=()=>{modal.close();input.value=q;show(d)};
+ });
+ $('#clear').disabled=!historyItems.length;
+}
+$('#history').onclick=()=>{list();modal.showModal()};
+$('#close').onclick=()=>modal.close();
+$('#clear').onclick=()=>{historyItems=[];save();list()};
+function format(parent,value){
+ String(value).split(/\*\*([^*\n]+)\*\*/g).forEach((part,i)=>{
+  if(i%2)add('strong',part,parent);else parent.append(document.createTextNode(part));
+ });
+}
+function titleOf(c,i){
+ const name=String(c.doc_id||c.document||c.title||'').replace(/^\d+[_-]/,'').replace(/\.md$/i,'').replace(/[_-]+/g,' ').replace(/\b\w/g,x=>x.toUpperCase());
+ return (name||'Source '+(i+1))+(c.section!=null?' · Section '+c.section:'');
+}
+function resetButton(){
+ add('button','New question').onclick=()=>{out.hidden=true;input.value='';$('aside').hidden=false;input.focus()};
+}
+function show(d){
+ out.hidden=false;$('aside').hidden=true;out.replaceChildren();
+ add('strong',d.answered?'Policy answer':'No supporting policy found');
+ const answer=add('div','');format(answer,d.answer||'Try a more specific question or contact HR.');
+ if(d.answered)(d.citations||[]).forEach((c,i)=>{
+  const box=add('details','');box.open=i===0;
+  add('summary',titleOf(c,i),box);
+  format(add('div','',box),typeof c==='string'?c:c.quote||c.text||JSON.stringify(c));
+ });
+ const copy=add('button','Copy answer');
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(answer.innerText);copy.textContent='Copied'}
+  catch{const range=document.createRange();range.selectNodeContents(answer);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);copy.textContent='Selected — copy manually'}
+ };
+ resetButton();
+}
 form.onsubmit=async e=>{
  e.preventDefault();
  const question=input.value.trim();
  if(!question||send.disabled)return input.focus();
- send.disabled=input.readOnly=true;
- $('aside').hidden=true;out.hidden=false;out.textContent='Searching policies…';
+ $('#history').disabled=send.disabled=input.readOnly=true;
+ $('aside').hidden=true;out.hidden=false;out.classList.add('busy');out.textContent='Searching policies…';
  try{
- const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question}),signal:AbortSignal.timeout(65000)});
- if(!r.ok)throw Error('Request failed (HTTP '+r.status+'). Check the server and try again.');
- const d=await r.json();
- if(typeof d.answered!=='boolean'||(d.answered&&!d.answer))throw Error('Unexpected API response.');
- statusText(true);out.replaceChildren();
- add('strong',d.answered?'Policy answer':'No supporting policy found');
- add('div',d.answer||'Try a more specific question or contact HR.');
- if(d.answered)for(const [n,c] of (d.citations||[]).entries()){
- const box=add('details','');box.open=true;
- add('summary','Source '+(n+1),box);
- if(typeof c==='string')add('div',c,box);
- else for(const [key,value] of Object.entries(c))add('div',key.replaceAll('_',' ')+ ' — '+(typeof value==='object'?JSON.stringify(value):value),box);
- }
- }catch(err){out.textContent=err.name==='TimeoutError'?'The request timed out. Please retry.':err instanceof TypeError?'Could not reach the API. Check the server and retry.':err.message}
- finally{send.disabled=input.readOnly=false;add('button','New question').onclick=()=>{input.value='';out.hidden=true;$('aside').hidden=false;input.focus()}}
+  const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question}),signal:AbortSignal.timeout(65000)});
+  statusText(true);
+  if(!r.ok)throw Error('Request failed (HTTP '+r.status+'). Check the server and try again.');
+  const d=await r.json();
+  if(typeof d.answered!=='boolean'||(d.answered&&!d.answer))throw Error('Unexpected API response.');
+  show(d);historyItems=[{q:question,d},...historyItems.filter(x=>x.q!==question)].slice(0,20);save();
+ }catch(err){
+  if(err instanceof TypeError)statusText(false);
+  out.textContent=err.name==='TimeoutError'?'The request timed out. Please retry.':err instanceof TypeError?'Could not reach the API. Check the server and retry.':err.message;
+  resetButton();
+ }finally{out.classList.remove('busy');$('#history').disabled=send.disabled=input.readOnly=false}
 };
 </script></html>
